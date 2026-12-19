@@ -159,6 +159,14 @@ TheCaptureEditor::TheCaptureEditor (TheCaptureProcessor& p)
     };
     content.addAndMakeVisible (openBtn);
 
+    // the capture is made at the rate the host runs at: show it, and where to change it
+    rateLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    rateLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    rateLabel.setTooltip (juce::JUCEApplicationBase::isStandaloneApp()
+                              ? "Change it under Options (top left of this window) / Audio/MIDI Settings"
+                              : "Captures are made at the DAW project's sampling rate: change it in the DAW's audio or project settings");
+    content.addAndMakeVisible (rateLabel);
+
     progress.setColour (juce::Label::textColourId, juce::Colour (0xffe8b84a));
     progress.setFont (juce::FontOptions (14.0f));
     content.addAndMakeVisible (progress);
@@ -337,6 +345,9 @@ void TheCaptureEditor::timerCallback()
                                    + juce::String ((int) rate) + " Hz"
                                  : "Round trip not measured yet", juce::dontSendNotification);
     folderBtn.setButtonText (processor.getFolder().getFullPathName());
+    rateLabel.setText ("Sample rate: " + juce::String (juce::roundToInt (processor.getSampleRateNow())) + " Hz"
+                       + (juce::JUCEApplicationBase::isStandaloneApp() ? "  (Options > Audio/MIDI Settings)" : "  (set by the DAW)"),
+                       juce::dontSendNotification);
 }
 
 void TheCaptureEditor::paint (juce::Graphics& g)
@@ -383,6 +394,8 @@ void TheCaptureEditor::resized()
     startBtn.setBounds (top.removeFromRight (130).reduced (0, 4));
     top.removeFromRight (10);
     openBtn.setBounds (top.removeFromRight (100).reduced (0, 6));
+    top.removeFromRight (10);
+    rateLabel.setBounds (top);
     right.removeFromTop (8);
     auto meters = right.removeFromTop (22);
     const int mw = (meters.getWidth() - 16) / 3;

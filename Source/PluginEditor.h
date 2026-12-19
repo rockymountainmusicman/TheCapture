@@ -91,7 +91,7 @@ private:
                        overT { "Overwrite files" }, libT { "Copy to The Workshop IR library" };
     juce::TextButton latBtn { "Measure latency..." }, folderBtn, startBtn { "Start" }, openBtn { "Show files" };
     juce::TextEditor nameEdit, results;
-    juce::Label latLabel, progress, hint, sectionA, sectionB, sectionC;
+    juce::Label latLabel, progress, hint, sectionA, sectionB, sectionC, rateLabel;
     BarMeter outMeter, inMeterL, inMeterR;
     ResponseView irView { ResponseView::time, juce::Colour (0xffffb347) }, freqView { ResponseView::frequency, juce::Colour (0xff6cc4ff) };
     std::unique_ptr<juce::FileChooser> chooser;
