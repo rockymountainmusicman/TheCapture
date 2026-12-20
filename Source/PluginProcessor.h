@@ -79,6 +79,10 @@ public:
     double getLatencyRate() const { return (double) state.getProperty ("latencyRate", 0.0); }
     static juce::File workshopIrLibrary();         // AppData / Roaming / The Workshop / IRs
 
+    // A short log of what the plugin did (AppData / Roaming / TheCapture / TheCapture-log.txt), so the last line before a
+    // host crash shows what was going on. Each line is written and flushed at once; the file is restarted when it passes 256 kB.
+    static void logStep (const juce::String& what);
+
 private:
     class Worker;
     void analyse();                                // on the worker thread
@@ -94,6 +98,8 @@ private:
     std::vector<std::vector<float>> recording;
     std::atomic<float> peakAfterDelay[2] { { 0.0f }, { 0.0f } };
     std::unique_ptr<Worker> worker;
+    juce::SpinLock bufferLock;                     // held by the audio thread while it uses stimulus / recording
+    std::shared_ptr<std::atomic<bool>> alive { std::make_shared<std::atomic<bool>> (true) };   // for callbacks that may outlive the plugin
 
     juce::CriticalSection reportLock;
     Report report;

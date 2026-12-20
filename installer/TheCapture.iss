@@ -2,7 +2,7 @@
 [Setup]
 AppId={{5C2E8B17-3F94-4D61-A0B8-7E19C46D2F53}
 AppName=TheCapture
-AppVersion=0.1.0
+AppVersion=0.1.1
 AppPublisher=uFx
 DefaultDirName={autopf}\TheCapture
 DisableProgramGroupPage=yes

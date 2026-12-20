@@ -84,12 +84,16 @@ TheCaptureProcessor::TheCaptureProcessor()
 {
     state.setProperty ("folder", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("TheCapture").getFullPathName(), nullptr);
     state.setProperty ("name", "capture", nullptr);
+    logStep (juce::String ("plugin created in ") + juce::PluginHostType().getHostDescription()
+             + (juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_Standalone ? " (standalone)" : ""));
 }
 
 TheCaptureProcessor::~TheCaptureProcessor()
 {
+    logStep ("plugin closing");
+    alive->store (false);
     phase = idle;
-    if (worker != nullptr) worker->stopThread (5000);
+    if (worker != nullptr) worker->stopThread (30000);   // the analysis checks for 'idle' between responses
 }
 
 bool TheCaptureProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -100,10 +104,12 @@ bool TheCaptureProcessor::isBusesLayoutSupported (const BusesLayout& l) const
     return okIn && okOut;
 }
 
-void TheCaptureProcessor::prepareToPlay (double sampleRate, int)
+void TheCaptureProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    logStep ("prepareToPlay " + juce::String (sampleRate) + " Hz, block " + juce::String (samplesPerBlock)
+             + ", in " + juce::String (getTotalNumInputChannels()) + " / out " + juce::String (getTotalNumOutputChannels()));
     if (isBusy() && std::abs (sampleRate - sr) > 0.5) stop();     // a measurement cannot carry on at another rate
-    sr = sampleRate;
+    if (sampleRate > 0.0) sr = sampleRate;
 }
 
 cap::Settings TheCaptureProcessor::currentSettings() const
@@ -125,6 +131,7 @@ cap::Settings TheCaptureProcessor::currentSettings() const
 //==============================================================================
 juce::String TheCaptureProcessor::start (bool latencyRun)
 {
+    logStep (juce::String (latencyRun ? "Measure latency" : "Start") + " pressed");
     if (isBusy()) return "A measurement is already running";
     if (worker != nullptr) { worker->stopThread (5000); worker.reset(); }
 
@@ -139,12 +146,20 @@ juce::String TheCaptureProcessor::start (bool latencyRun)
     if (s.outputs > getTotalNumOutputChannels()) return "Two outputs need a stereo output on this track";
     if (s.inputs > getTotalNumInputChannels())   return "Two inputs need a stereo input on this track";
 
+    // build the new buffers first, then swap them in while the audio thread is not using the old ones
+    std::vector<float> newStimulus;
+    std::vector<std::vector<float>> newRecording;
     try
     {
-        stimulus = cap::makeStimulus (s);
-        recording.assign ((size_t) s.inputs, std::vector<float> ((size_t) s.totalLength(), 0.0f));
+        newStimulus = cap::makeStimulus (s);
+        newRecording.assign ((size_t) s.inputs, std::vector<float> ((size_t) s.totalLength(), 0.0f));
     }
-    catch (const std::bad_alloc&) { stimulus.clear(); recording.clear(); return "Not enough memory for a measurement this long"; }
+    catch (const std::bad_alloc&) { return "Not enough memory for a measurement this long"; }
+    {
+        const juce::SpinLock::ScopedLockType sl (bufferLock);
+        stimulus.swap (newStimulus);
+        recording.swap (newRecording);
+    }
 
     settings = s;
     for (auto& p : peakAfterDelay) p = 0.0f;
@@ -155,13 +170,16 @@ juce::String TheCaptureProcessor::start (bool latencyRun)
     worker = std::make_unique<Worker> (*this);
     phase = running;                            // the audio thread starts playing on its next block
     worker->startThread();
+    logStep ("measurement running: " + juce::String (s.totalLength()) + " samples at " + juce::String (s.sampleRate) + " Hz, "
+             + juce::String (s.outputs) + " out / " + juce::String (s.inputs) + " in");
     return {};
 }
 
 void TheCaptureProcessor::stop()
 {
+    logStep ("Stop");
     phase = idle;
-    if (worker != nullptr) { worker->stopThread (5000); worker.reset(); }
+    if (worker != nullptr) { worker->stopThread (30000); worker.reset(); }
 }
 
 void TheCaptureProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -177,9 +195,17 @@ void TheCaptureProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         if (pk > inPeak[c].load()) inPeak[c].store (pk);
     }
 
-    if (phase.load() != running)
+    if (phase.load() != running || numIn < 1 || numOut < 1)
     {
         buffer.clear();                         // idle: send nothing to the gear (no feedback loop through it)
+        return;
+    }
+
+    // never wait on the audio thread: if the message thread is swapping the buffers right now, skip this block
+    const juce::SpinLock::ScopedTryLockType bl (bufferLock);
+    if (! bl.isLocked() || phase.load() != running || (int) recording.size() < settings.inputs)
+    {
+        buffer.clear();
         return;
     }
 
@@ -292,6 +318,7 @@ void TheCaptureProcessor::analyse()
 {
     const auto s = settings;
     Report rep;
+    logStep ("analysing");
 
     cap::Result r;
     r.outputs = s.outputs; r.inputs = s.inputs; r.sampleRate = s.sampleRate;
@@ -330,8 +357,9 @@ void TheCaptureProcessor::analyse()
             rep.lines.add ("Nothing came back on input 1. Connect output 1 straight to input 1 (a loopback cable) and try again.");
         else
         {
-            juce::MessageManager::callAsync ([this, lat, rate = s.sampleRate]
+            juce::MessageManager::callAsync ([this, lat, rate = s.sampleRate, flag = alive]
             {
+                if (! flag->load()) return;            // the plugin was closed meanwhile
                 state.setProperty ("latency", lat, nullptr);
                 state.setProperty ("latencyRate", rate, nullptr);
             });
@@ -388,14 +416,31 @@ void TheCaptureProcessor::analyse()
 
 void TheCaptureProcessor::finish (Report rep)
 {
+    logStep ("finished: " + (rep.lines.isEmpty() ? juce::String ("no report") : rep.lines[rep.lines.size() - 1]));
     {
         const juce::ScopedLock sl (reportLock);
         report = std::move (rep);
     }
-    recording.clear();
-    recording.shrink_to_fit();
+    {
+        const juce::SpinLock::ScopedLockType sl (bufferLock);
+        std::vector<std::vector<float>>().swap (recording);
+    }
     ++reportCounter;
     phase = idle;
+}
+
+void TheCaptureProcessor::logStep (const juce::String& what)
+{
+    static juce::CriticalSection lock;
+    const juce::ScopedLock sl (lock);
+    const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("TheCapture");
+    dir.createDirectory();
+    const auto f = dir.getChildFile ("TheCapture-log.txt");
+    if (f.getSize() > 256 * 1024) f.deleteFile();
+    juce::FileOutputStream out (f);
+    if (! out.openedOk()) return;
+    out << juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M:%S  ") << "v" JucePlugin_VersionString "  " << what << "\r\n";
+    out.flush();
 }
 
 juce::File TheCaptureProcessor::workshopIrLibrary()

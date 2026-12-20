@@ -84,6 +84,7 @@ void ResponseView::paint (juce::Graphics& g)
 TheCaptureEditor::TheCaptureEditor (TheCaptureProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
+    TheCaptureProcessor::logStep ("window opening");
     setLookAndFeel (&look);
 
     for (auto* l : { &sectionA, &sectionB, &sectionC })
@@ -154,6 +155,7 @@ TheCaptureEditor::TheCaptureEditor (TheCaptureProcessor& p)
     content.addAndMakeVisible (startBtn);
     openBtn.onClick = [this]
     {
+        TheCaptureProcessor::logStep ("Show files");
         if (! report.files.isEmpty()) report.files.getFirst().revealToUser();
         else processor.getFolder().startAsProcess();
     };
@@ -200,7 +202,7 @@ TheCaptureEditor::TheCaptureEditor (TheCaptureProcessor& p)
     content.addAndMakeVisible (hint);
 
     for (auto* c : { (juce::Component*) &typeBox, (juce::Component*) &outsBox, (juce::Component*) &insBox, (juce::Component*) &cropT })
-        if (auto* box = dynamic_cast<juce::ComboBox*> (c)) box->onChange = [this] { updateEnabled(); };
+        if (auto* box = dynamic_cast<juce::ComboBox*> (c)) box->onChange = [this, box] { TheCaptureProcessor::logStep ("choice changed: " + box->getText()); updateEnabled(); };
     cropT.onStateChange = [this] { updateEnabled(); };
 
     addAndMakeVisible (content);
@@ -214,6 +216,7 @@ TheCaptureEditor::TheCaptureEditor (TheCaptureProcessor& p)
 
 TheCaptureEditor::~TheCaptureEditor()
 {
+    TheCaptureProcessor::logStep ("window closing");
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -267,6 +270,7 @@ void TheCaptureEditor::updateEnabled()
 
 void TheCaptureEditor::chooseFolder()
 {
+    TheCaptureProcessor::logStep ("folder chooser");
     chooser = std::make_unique<juce::FileChooser> ("Folder for the captures", processor.getFolder());
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                           [this] (const juce::FileChooser& fc)
@@ -304,6 +308,7 @@ juce::String TheCaptureEditor::progressText() const
 
 void TheCaptureEditor::showReport()
 {
+    TheCaptureProcessor::logStep ("showing the report");
     report = processor.getReport();
     shownVersion = processor.reportVersion();
     results.setText (report.lines.joinIntoString ("\n"), false);
@@ -360,6 +365,8 @@ void TheCaptureEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (13.0f));
     g.drawText ("Impulse response capture: sweep or MLS, mono, stereo or true stereo", 220, 12, 520, 40, juce::Justification::centredLeft);
+    g.setFont (juce::FontOptions (10.0f));
+    g.drawText ("version " JucePlugin_VersionString, 26, 44, 120, 14, juce::Justification::centredLeft);   // shows which build is installed
     g.setColour (panel);
     g.fillRoundedRectangle (juce::Rectangle<float> (16.0f, 60.0f, 430.0f, (float) baseH - 76.0f), 10.0f);
 }
