@@ -186,7 +186,8 @@ void TheCaptureProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    const int numIn = getTotalNumInputChannels(), numOut = buffer.getNumChannels();
+    if (n <= 0 || buffer.getNumChannels() <= 0) return;      // some hosts send empty blocks (parameter flushes)
+    const int numIn = juce::jmin (getTotalNumInputChannels(), buffer.getNumChannels()), numOut = buffer.getNumChannels();
 
     // input meters
     for (int c = 0; c < juce::jmin (2, numIn); ++c)
