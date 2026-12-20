@@ -80,11 +80,6 @@ private:
     juce::Component content;   // drawn at a fixed base size and scaled to the window
     static constexpr int baseW = 1180, baseH = 760;
 
-    std::vector<std::unique_ptr<Row>> rows;
-    std::vector<std::unique_ptr<SA>> sliderAtts;
-    std::vector<std::unique_ptr<CA>> comboAtts;
-    std::vector<std::unique_ptr<BA>> buttonAtts;
-
     juce::ComboBox typeBox, mlsBox, outsBox, insBox, formatBox, layoutBox, tsBox, responseBox;
     juce::Slider timeS, repsS, ampS, gapS, delayS, threshS, minS;
     juce::ToggleButton decayT { "Natural decay" }, cropT { "Auto crop" }, normT { "Normalize" }, latT { "Remove latency" },
@@ -95,6 +90,13 @@ private:
     BarMeter outMeter, inMeterL, inMeterR;
     ResponseView irView { ResponseView::time, juce::Colour (0xffffb347) }, freqView { ResponseView::frequency, juce::Colour (0xff6cc4ff) };
     std::unique_ptr<juce::FileChooser> chooser;
+
+    // Declared after the controls on purpose: members are destroyed in reverse order, so the attachments
+    // (which unregister from their controls) go first, while the sliders, boxes and buttons still exist.
+    std::vector<std::unique_ptr<Row>> rows;
+    std::vector<std::unique_ptr<SA>> sliderAtts;
+    std::vector<std::unique_ptr<CA>> comboAtts;
+    std::vector<std::unique_ptr<BA>> buttonAtts;
 
     TheCaptureProcessor::Report report;
     int shownVersion = -1;
