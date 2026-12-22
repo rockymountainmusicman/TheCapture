@@ -27,7 +27,17 @@ juce_add_plugin(TheCapture
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Analyzer)
+    VST3_CATEGORIES Fx Analyzer
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-small.png")
+
+# JUCE has just made an .ico or .icns from the PNGs. Use the hand-drawn ones instead: they have a simpler drawing for the
+# smallest sizes.
+get_target_property(APP_ICON_FILE TheCapture JUCE_ICON_FILE)
+if(APP_ICON_FILE)
+    get_filename_component(APP_ICON_EXT "${APP_ICON_FILE}" EXT)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/icons/icon${APP_ICON_EXT}" "${APP_ICON_FILE}" COPYONLY)
+endif()
 
 target_sources(TheCapture PRIVATE
     Source/PluginProcessor.cpp
