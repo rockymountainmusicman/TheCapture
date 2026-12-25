@@ -3,7 +3,7 @@
 ;   app           C:\Program Files\Umberfield Audio\TheCapture, with a Desktop shortcut you can untick
 ; Versions from before the Umberfield Audio folder are removed first, so no plugin is there twice. Presets and settings are kept.
 #ifndef MyVersion
-  #define MyVersion "0.1.2"
+  #define MyVersion "0.1.3"
 #endif
 #define MyApp "TheCapture"
 #define MyVst3 "TheCapture.vst3"
