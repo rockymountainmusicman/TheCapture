@@ -19,7 +19,7 @@ The capture is made at the sampling rate the plugin runs at, shown at the top of
 (change it in the DAW), in the standalone app it is set under **Options** (top left of the window) / **Audio/MIDI Settings**.
 
 If the progress stops with "No audio is arriving", the DAW is not running the plugin: turn input monitoring on, or start the transport.
-The standalone app works the same way with the interface chosen in Options / Audio settings (ASIO if the SDK is in the repo, or
+The standalone app works the same way with the interface chosen in Options / Audio settings (on Windows, ASIO or
 "Windows Audio (Exclusive Mode)").
 
 ## Measurement
