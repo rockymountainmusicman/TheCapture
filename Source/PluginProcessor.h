@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "dsp/CaptureDsp.h"
+#include "bookends/Bookends.h"
 
 // TheCapture: measures impulse responses from inside a DAW (or as a standalone app). The plugin plays a sweep or MLS on its output,
 // which goes to the gear (or a loudspeaker), and records its input, which comes back from the gear (or a microphone). The
@@ -36,6 +37,7 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    umberfield::Bookends bookends { *this, apvts };   // the pedal's booster and Fetzer Valve, around the whole plugin
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     // --- measurement (message thread) ---

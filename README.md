@@ -77,3 +77,10 @@ Every push builds all three on GitHub. Open the run under **Actions** and downlo
 - **TheCapture-Linux** (from *Build*): unpack `TheCapture-Linux.tar.gz` and run `./install.sh`. The VST3 goes to `~/.vst3/Umberfield Audio`, the app to
   the applications menu, with a Desktop shortcut if you want one.
   `./install.sh --uninstall` removes it. Built on Ubuntu 24.04 (needs glibc 2.39 or later).
+
+## Bookends
+
+The strip along the bottom puts the two amplifiers of Umberto's hand-built pedal around the whole plugin: a MOSFET booster with a
+fixed 5k resistor in front and a Fetzer Valve JFET stage behind, with a volume knob ahead of the JFET. It is off by default and then a plain wire, so songs
+saved before it sound the same. **Volume** at 0 dB is as loud as without Bookends; higher is louder and warmer. Switched on, the
+two stages add about one sample of delay (0.02 ms), which is not reported to the host. Factory presets leave the strip as it is.

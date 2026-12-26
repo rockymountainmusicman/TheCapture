@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "bookends/BookendsStrip.h"
 
 namespace
 {
@@ -80,7 +81,7 @@ TheCaptureProcessor::TheCaptureProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "STATE", createLayout())
+      apvts (*this, nullptr, "STATE", umberfield::Bookends::with (createLayout()))
 {
     state.setProperty ("folder", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("TheCapture").getFullPathName(), nullptr);
     state.setProperty ("name", "capture", nullptr);
@@ -106,6 +107,7 @@ bool TheCaptureProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void TheCaptureProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    bookends.prepare (sampleRate);
     logStep ("prepareToPlay " + juce::String (sampleRate) + " Hz, block " + juce::String (samplesPerBlock)
              + ", in " + juce::String (getTotalNumInputChannels()) + " / out " + juce::String (getTotalNumOutputChannels()));
     if (isBusy() && std::abs (sampleRate - sr) > 0.5) stop();     // a measurement cannot carry on at another rate
@@ -184,6 +186,7 @@ void TheCaptureProcessor::stop()
 
 void TheCaptureProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
+    const auto bookended = bookends.around (buffer);
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     if (n <= 0 || buffer.getNumChannels() <= 0) return;      // some hosts send empty blocks (parameter flushes)
@@ -547,7 +550,7 @@ void TheCaptureProcessor::setFolder (const juce::File& f) { state.setProperty ("
 juce::String TheCaptureProcessor::getBaseName() const { return state.getProperty ("name").toString(); }
 void TheCaptureProcessor::setBaseName (const juce::String& n) { state.setProperty ("name", n, nullptr); }
 
-juce::AudioProcessorEditor* TheCaptureProcessor::createEditor() { return new TheCaptureEditor (*this); }
+juce::AudioProcessorEditor* TheCaptureProcessor::createEditor() { return umberfield::withBookends (new TheCaptureEditor (*this), apvts); }
 
 void TheCaptureProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
@@ -559,6 +562,7 @@ void TheCaptureProcessor::getStateInformation (juce::MemoryBlock& dest)
 
 void TheCaptureProcessor::setStateInformation (const void* data, int size)
 {
+    bookends.off();   // songs from before Bookends open without it
     auto xml = getXmlFromBinary (data, size);
     if (xml == nullptr || ! xml->hasTagName ("TheCaptureState")) return;
     if (auto* p = xml->getChildByName (apvts.state.getType())) apvts.replaceState (juce::ValueTree::fromXml (*p));
